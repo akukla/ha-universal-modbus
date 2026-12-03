@@ -29,7 +29,7 @@ async def test_setup_recovery_reload_and_registry(hass, wire):
     }
     assert len(ids) == 13
     unit = wire[0].units[4]
-    unit.set_message_spacing.assert_called_once_with(1.0)
+    unit.set_message_spacing.assert_called_once_with(3.0)
     unit.read_holding_registers.assert_has_awaits([call(25205, 11), call(25273, 2)])
     unit.read_holding_registers.side_effect = TimeoutError
     await entry.runtime_data.async_refresh()
@@ -123,7 +123,7 @@ async def test_battery_group_failure_keeps_snapshot_unavailable_then_recovers(
     await hass.config_entries.async_add(entry)
     previous = dict(entry.runtime_data.data)
     unit = wire[0].units[4]
-    unit.set_message_spacing.assert_called_once_with(1.0)
+    unit.set_message_spacing.assert_called_once_with(3.0)
 
     async def failed_battery_group(address, count):
         if address == 25273:

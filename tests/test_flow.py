@@ -61,7 +61,7 @@ def test_success_validates_and_releases(flow_module):
     assert calls[-1]=='release'
     assert (25205,11) in calls
     assert (25273,2) in calls
-    assert ('spacing', 1.0) in calls
+    assert ('spacing', 3.0) in calls
     assert calls[0][1].baudrate==19200
     assert calls[0][1].device==DATA['device']
     assert flow.unique==DATA['device']+':4'

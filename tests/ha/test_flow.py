@@ -21,7 +21,7 @@ async def test_flow_success_and_duplicate_without_read(hass, wire):
     wire[0].units[4].read_holding_registers.assert_has_awaits(
         [call(25205, 11), call(25273, 2)]
     )
-    wire[0].units[4].set_message_spacing.assert_called_once_with(1.0)
+    wire[0].units[4].set_message_spacing.assert_called_once_with(3.0)
     wire[0].close.assert_awaited_once()
     # The entry acquires a new connection after the temporary hold has released.
     assert len(wire) == 2

@@ -138,3 +138,12 @@ Diagnostics за відсутнього runtime_data (setup retry) поверт�
 CI Validate run #2 для 0.1.1: обидва HA test jobs і hassfest — success.
 https://github.com/akukla/ha-universal-modbus/actions/runs/47089543236
 Фінальний приватний звіт встановлення — `.local/battery-upgrade-report.json`.
+
+## 0.1.2 — консервативніша пауза
+
+Пауза між запитами збільшена до 3 с через ModbusUnit.set_message_spacing;
+адреси, counts і 30-секундний інтервал не розширювались. На кожній із версій
+HA 2026.10/2026.12: 44 passed, 0 skipped, 1 відомий aiohttp warning.
+Попередня коротка перевірка 0.1.1 не підтверджує довготривалу стабільність.
+Окреме триваліше спостереження живих циклів зберігається приватно у
+`.local/availability-observation-v012.json`; не змішувати його з результатами mocks.
