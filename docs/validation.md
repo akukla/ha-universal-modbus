@@ -134,3 +134,7 @@ Setup/flow перевіряються на виклик set_message_spacing(1.0)
 Diagnostics за відсутнього runtime_data (setup retry) повертає безпечні порожні
 лічильники замість HTTP 500. Backend залишається mock у локальних runtime тестах.
 Числові результати живої установки та транспортні журнали — тільки в `.local/`.
+
+CI Validate run #2 для 0.1.1: обидва HA test jobs і hassfest — success.
+https://github.com/akukla/ha-universal-modbus/actions/runs/47089543236
+Фінальний приватний звіт встановлення — `.local/battery-upgrade-report.json`.
