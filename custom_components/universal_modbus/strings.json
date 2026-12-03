@@ -1,0 +1,28 @@
+{
+  "title": "Universal Modbus",
+  "config": {
+    "step": {
+      "user": {
+        "title": "MUST PV1800 Pro \u2014 read only",
+        "description": "Experimental PV1800-family map. Confirm firmware compatibility before connecting. Existing independent clients must not own this port.",
+        "data": {
+          "profile": "Device profile",
+          "device": "Serial port (prefer /dev/serial/by-id/\u2026)",
+          "unit_id": "Unit ID",
+          "baudrate": "Baud rate",
+          "bytesize": "Data bits",
+          "parity": "Parity",
+          "stopbits": "Stop bits",
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read MUST telemetry",
+      "connection_conflict": "Shared connection unavailable or link settings conflict"
+    },
+    "abort": {
+      "already_configured": "This port and unit are already configured"
+    }
+  }
+}

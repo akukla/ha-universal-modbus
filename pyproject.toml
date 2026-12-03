@@ -1,0 +1,10 @@
+[project]
+name = "ha-universal-modbus"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24", "probatio", "modbus-connection"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
