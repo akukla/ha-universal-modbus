@@ -1,10 +1,12 @@
 """Coordinator boundary tests with explicit HA test doubles, not HA runtime tests."""
 import asyncio
 import importlib.util
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
+
 import pytest
+
 
 @pytest.fixture
 def modules(monkeypatch):
@@ -54,3 +56,13 @@ def test_diagnostics_omit_connection_and_errors(modules):
     assert 'SECRET' not in str(result)
     assert 'unit_id' not in result
     assert result['failed_polls']==1
+
+
+def test_diagnostics_during_setup_retry_without_runtime_data(modules):
+    _, load, _ = modules
+    diagnostics = load('diagnostics')
+    entry = SimpleNamespace(data={'profile': 'must_pv1800_pro', 'scan_interval': 30})
+    result = asyncio.run(diagnostics.async_get_config_entry_diagnostics(None, entry))
+    assert result['last_update_success'] is False
+    assert result['sensor_count'] == 0
+    assert result['successful_polls'] == result['failed_polls'] == 0

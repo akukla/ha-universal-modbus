@@ -1,5 +1,7 @@
 """Config flow through HA's real flow manager and shared temporary holds."""
 
+from unittest.mock import call
+
 import pytest
 from homeassistant.components.modbus.connection import DATA_MODBUS_CONNECTIONS
 from homeassistant.config_entries import SOURCE_USER
@@ -16,7 +18,10 @@ async def test_flow_success_and_duplicate_without_read(hass, wire):
     assert result["type"] == "create_entry"
     await hass.async_block_till_done()
     assert result["result"].unique_id == DATA["device"] + ":4"
-    wire[0].units[4].read_holding_registers.assert_awaited_once_with(25205, 11)
+    wire[0].units[4].read_holding_registers.assert_has_awaits(
+        [call(25205, 11), call(25273, 2)]
+    )
+    wire[0].units[4].set_message_spacing.assert_called_once_with(1.0)
     wire[0].close.assert_awaited_once()
     # The entry acquires a new connection after the temporary hold has released.
     assert len(wire) == 2

@@ -6,7 +6,7 @@ No serial client is instantiated and no live configuration is loaded.
 
 import asyncio
 from types import MappingProxyType
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from homeassistant import config_entries, loader
@@ -65,8 +65,10 @@ def wire(monkeypatch):
         def for_unit(self, unit_id):
             if unit_id not in self.units:
                 unit = self.units[unit_id] = AsyncMock()
-                unit.read_holding_registers.return_value = [500] * 11
-                unit.read_holding_registers.side_effect = connections.error
+                unit.set_message_spacing = Mock()
+                unit.read_holding_registers.side_effect = connections.error or (
+                    lambda address, count: [500] * count
+                )
             return self.units[unit_id]
 
     monkeypatch.setattr(connection, "ModbusConnection", Wire)

@@ -1,5 +1,7 @@
 """Exercise actual config entry, platform, coordinator and shared API lifecycle."""
 
+from unittest.mock import call
+
 from homeassistant.components.modbus.connection import DATA_MODBUS_CONNECTIONS
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
@@ -13,7 +15,7 @@ async def test_setup_recovery_reload_and_registry(hass, wire):
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     states = hass.states.async_all("sensor")
-    assert len(states) == 11
+    assert len(states) == 13
     battery = next(
         s
         for s in states
@@ -25,14 +27,15 @@ async def test_setup_recovery_reload_and_registry(hass, wire):
         e.unique_id: e.entity_id
         for e in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
-    assert len(ids) == 11
+    assert len(ids) == 13
     unit = wire[0].units[4]
-    unit.read_holding_registers.assert_awaited_once_with(25205, 11)
+    unit.set_message_spacing.assert_called_once_with(1.0)
+    unit.read_holding_registers.assert_has_awaits([call(25205, 11), call(25273, 2)])
     unit.read_holding_registers.side_effect = TimeoutError
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert all(s.state == "unavailable" for s in hass.states.async_all("sensor"))
-    unit.read_holding_registers.side_effect = None
+    unit.read_holding_registers.side_effect = lambda address, count: [500] * count
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(battery.entity_id).state == "50.0"
@@ -65,7 +68,7 @@ async def test_first_refresh_failure_releases_and_retry_succeeds(hass, wire):
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.LOADED
-    assert len(hass.states.async_all("sensor")) == 11
+    assert len(hass.states.async_all("sensor")) == 13
     assert len(wire) == 2
 
 
@@ -77,7 +80,7 @@ async def test_two_units_share_and_last_unload_closes(hass, wire):
     assert first.state is second.state is ConfigEntryState.LOADED
     assert len(wire) == 1
     assert set(wire[0].units) == {4, 5}
-    assert len(hass.states.async_all("sensor")) == 22
+    assert len(hass.states.async_all("sensor")) == 26
     assert await hass.config_entries.async_unload(first.entry_id)
     wire[0].close.assert_not_awaited()
     assert len(hass.data[DATA_MODBUS_CONNECTIONS]) == 1
@@ -111,3 +114,32 @@ async def test_diagnostics_redacts_identifiers(hass, wire):
     assert entry.unique_id not in str(result)
     assert result["successful_polls"] == 1
     assert result["last_update_success"] is True
+
+
+async def test_battery_group_failure_keeps_snapshot_unavailable_then_recovers(
+    hass, wire
+):
+    entry = make_entry()
+    await hass.config_entries.async_add(entry)
+    previous = dict(entry.runtime_data.data)
+    unit = wire[0].units[4]
+    unit.set_message_spacing.assert_called_once_with(1.0)
+
+    async def failed_battery_group(address, count):
+        if address == 25273:
+            raise TimeoutError()
+        return [600] * count
+
+    unit.read_holding_registers.side_effect = failed_battery_group
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data == previous
+    assert not entry.runtime_data.last_update_success
+    assert all(s.state == "unavailable" for s in hass.states.async_all("sensor"))
+    unit.read_holding_registers.side_effect = lambda address, count: [600] * count
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.runtime_data.last_update_success
+    assert entry.runtime_data.data["battery_voltage"] == 60
+    assert entry.runtime_data.data["battery_power"] == 600
+    assert all(s.state != "unavailable" for s in hass.states.async_all("sensor"))

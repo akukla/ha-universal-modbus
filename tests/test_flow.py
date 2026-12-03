@@ -1,11 +1,13 @@
 """Flow and transport tests: real probatio/Modbus params, HA boundary doubles."""
 import asyncio
-from contextlib import asynccontextmanager
 import importlib.util
-from pathlib import Path
 import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
 from types import ModuleType
+
 import pytest
+
 
 @pytest.fixture
 def flow_module(monkeypatch):
@@ -28,6 +30,8 @@ def flow_module(monkeypatch):
     module('homeassistant.exceptions',HomeAssistantError=HAError)
     calls=[]; status={'mode':'ok'}
     class Unit:
+        def set_message_spacing(self, seconds):
+            calls.append(('spacing', seconds))
         async def read_holding_registers(self,a,c):
             calls.append((a,c))
             if status['mode']=='timeout': raise TimeoutError()
@@ -56,6 +60,8 @@ def test_success_validates_and_releases(flow_module):
     assert result['type']=='create_entry'
     assert calls[-1]=='release'
     assert (25205,11) in calls
+    assert (25273,2) in calls
+    assert ('spacing', 1.0) in calls
     assert calls[0][1].baudrate==19200
     assert calls[0][1].device==DATA['device']
     assert flow.unique==DATA['device']+':4'

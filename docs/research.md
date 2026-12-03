@@ -57,3 +57,22 @@ Callback async_get_unit та async context manager async_get_temporary_unit
 Backend transport підмінено, тому це не доказ серіалізації фізичних запитів.
 Джерело API: https://github.com/home-assistant/core/blob/2026.10.0/homeassistant/components/modbus/connection.py
 Результати та межі перевірок: docs/validation.md.
+
+## Батарейна телеметрія у 0.1.1
+
+У збереженому коді Must Inverter 0.2.5 і upstream mapper.py convert_partArr6
+є BattPower (25273) та BattCurrent (25274): int16. const.py задає W і A без
+додаткового масштабу. Це прямі значення батареї; AC control/inverter current
+не є заміною струму батареї. Додано окреме FC03 читання рівно 25273–25274,
+без об'єднання через прогалину з 25205–25215. Регістри керування не читаються.
+
+Джерела карти:
+https://github.com/mukaschultze/ha-must-inverter/blob/master/custom_components/must_inverter/mapper.py
+https://github.com/mukaschultze/ha-must-inverter/blob/master/custom_components/must_inverter/const.py
+
+Напрямок: upstream ha-must-inverter повертає signed raw значення, не визначає
+текстовий стан заряду/розряду. Автор іншого PV18 reader документує для 25274
+positive = discharge, negative = charge (README розділ Battery BMS).
+Це джерело коду/спостережень іншої установки, не офіційне підтвердження конкретної
+Pro firmware. На панелі умовність знака слід позначати до звірки з обладнанням.
+https://github.com/MbarukInc/solar-inverter-monitor/blob/main/README.md
