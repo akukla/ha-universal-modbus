@@ -147,3 +147,9 @@ HA 2026.10/2026.12: 44 passed, 0 skipped, 1 відомий aiohttp warning.
 Попередня коротка перевірка 0.1.1 не підтверджує довготривалу стабільність.
 Окреме триваліше спостереження живих циклів зберігається приватно у
 `.local/availability-observation-v012.json`; не змішувати його з результатами mocks.
+
+CI Validate run #3 для 0.1.2: обидві HA matrix jobs та hassfest — success.
+https://github.com/akukla/ha-universal-modbus/actions/runs/47090633210
+Довше спостереження завершено; детальний результат і межі — у локальному
+`.local/availability-observation-v012.json`. Шаблон картки додатково відрендерено
+через HA API; перевірено стани сенсорів, візуальний браузерний рендер не перевірявся.
