@@ -57,15 +57,3 @@ Callback async_get_unit та async context manager async_get_temporary_unit
 Backend transport підмінено, тому це не доказ серіалізації фізичних запитів.
 Джерело API: https://github.com/home-assistant/core/blob/2026.10.0/homeassistant/components/modbus/connection.py
 Результати та межі перевірок: docs/validation.md.
-
-## Діагностика встановленого Must Inverter — 2026-12-03
-
-Фактичний API HA: Core 2026.12.0; прочитаний manifest Must Inverter: 0.2.5.
-Журнал HA: `Device registry field serial_number must be a string, got int`.
-Встановлений `__init__.py` передає `self.data["InverterSerialNumber"]` у
-DeviceInfo `serial_number` без приведення до str. Користувач повідомив, що до
-сьогоднішнього оновлення це працювало. Встановлено конкретний блокер реєстрації
-пристрою/сутностей; попередня гіпотеза pymodbus/shared API цим не підтверджена.
-Після заміни наш bounded FC03 успішно отримав 11 значень на тому самому адаптері.
-Software 2.16.81 / hardware 1.1.1 узято зі старого device registry; це не нове
-читання ідентифікаційних регістрів і не офіційне підтвердження карти Pro.

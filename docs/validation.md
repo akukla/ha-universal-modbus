@@ -84,52 +84,28 @@ PATH=/home/alex/projects/dixi/ha-universal-modbus/.venv-ha/bin:$PATH \
 Invalid integrations: 0**, жодні plugins не пропущені. Прапорець `--requirements`
 для розширеної перевірки всіх залежностей HA не використовувався.
 
-Метадані репозиторію перевірено read-only GitHub connector: public, owner akukla,
-default branch main, size 0. Це ще не опублікована документація компонента.
-Remote у локальному Git не додавали; код/релізи/CI не надсилали.
+Код і CI опубліковано в akukla/ha-universal-modbus (main).
+Формальних релізів ще немає.
 Мінімальна ціль 2026.10.0 у hacs.json відповідає перевіреному runtime і shared API.
 
-## Залишилось
+## Публічні CI результати
 
-Підготовлено постійні локальні файли доступу `.local/ha-api-token` і `.local/ha-url`:
-права файлів 600, каталогу 700; `git check-ignore` підтвердив виключення обох із Git.
-На етапі створення їхній вміст не читали. Згодом користувач заповнив файли;
-API-авторизацію підтверджено й виконано дозволену міграцію (див. нижче).
+GitHub Actions Validate run #1 для source commit dfda3f3:
+обидві matrix jobs (HA 2026.10.0 / 2026.12.0) та hassfest — success.
+https://github.com/akukla/ha-universal-modbus/actions/runs/47080827252
 
-- HACS validation та формальні релізи ще не виконувались. CI додано під час публікації.
-- HA, версію старого компонента, конкретну помилку і RTU settings з’ясовано через API.
-  Для карти потрібні зіставлення з дисплеєм і перевірка знаків у різних режимах.
-- Карта Pro не підтверджена для конкретної прошивки; потрібне джерело протоколу
-  або контрольований read-only тест за окремим запитом.
-- Живі setup та реальне опитування виконано (див. нижче); unplug/reconnect
-  і спільна RS485 шина не перевірені. Для HYPERPOWER перевіреної карти немає.
+Додаткове локальне середовище `.venv-ha-current`:
+Python 3.14.8, HA 2026.12.0, modbus-connection[tmodbus] 4.12.8,
+tmodbus 1.1.0, pymodbus 3.13.1. Повний запуск: 31 passed, 0 skipped,
+1 aiohttp DeprecationWarning. Версії у requirements-ha-current-test*.txt.
 
-## Фактичний HA Core 2026.12.0 та дозволена міграція
+## Межі й приватні результати
 
-API підтвердив 2026.12.0, встановлений Must Inverter 0.2.5. Користувач явно
-дозволив публікацію/встановлення та видалення старих MUST entities/devices.
-За його словами, до сьогоднішнього оновлення інтеграція працювала.
-Фактичний журнал показав відмову HA device registry: serial_number — int замість str.
-Підтверджено це присвоєння у встановленому source upstream. Це блокер створення
-сутностей; shared Modbus API не є встановленою причиною поломки.
+HACS validation і формальні релізи не виконувались. Наявність hacs.json
+не означає включення до каталогу HACS. Для HYPERPOWER перевіреної карти немає.
+Апаратні показники потрібно зіставляти з дисплеєм та перевіряти знаки в різних
+режимах; лабораторні mocks цього не доводять.
 
-На Python 3.14.8 створено `.venv-ha-current` із HA 2026.12.0,
-modbus-connection[tmodbus] 4.12.8, tmodbus 1.1.0, pymodbus 3.13.1.
-Повний набір: **31 passed, 0 skipped**, 1 той самий aiohttp DeprecationWarning.
-Прямі залежності та повний lock — `requirements-ha-current-test*.txt`.
-
-Свіжий backup 2026.12.0 завершився без failed agents/addons, включає HA і БД.
-Збережено локальні чутливі snapshots у `.local/` без публікації.
-File editor: 13 файлів встановлено і звірено; configuration check valid до й після
-видалення. Штатний delete одного MUST entry прибрав 124 entities та 1 device;
-перевірено 0 залишків. Старий source архівовано в migration_backups поза
-custom_components. Не очищали recorder/statistics і не змінювали інші YAML hubs.
-Після restart штатний flow успішно перевірив 11 регістрів і створив entry loaded;
-11 нових сенсорів доступні. Перші значення та межі — docs/CONTEXT.md.
-Ніяких Modbus write-викликів не додано й не виконано нашим компонентом.
-
-Реальне опитування: до reload лічильник successful_polls збільшився 2 → 3,
-failed_polls = 0; після штатного reload — 1 → 2, failed_polls = 0.
-У всіх чотирьох samples 11 sensors, 0 unavailable/unknown. Reload повернув
-require_restart=false. Нових записів universal_modbus у system_log немає.
-Реєстр сутностей після reload збережено; фізичне відключення адаптера не робили.
+Деталі конкретного живого HA, резервних копій, конфігурації та міграції
+зберігаються лише у виключеній з Git `.local/`. Не включати цей каталог
+до публікаційних архівів. Авторизаційні дані не виводити в журнали чи чат.
