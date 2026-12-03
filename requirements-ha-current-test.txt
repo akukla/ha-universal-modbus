@@ -1,0 +1,8 @@
+# User's actual HA Core version; validated with Python 3.14.8.
+homeassistant==2026.12.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+# From homeassistant/components/modbus/manifest.json at tag 2026.12.0.
+modbus-connection[tmodbus]==4.12.8
+tmodbus==1.1.0
+pymodbus==3.13.1

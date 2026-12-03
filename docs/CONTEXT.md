@@ -25,12 +25,31 @@ Cooper&Hunter HYPERPOWER CH-HP15UIMPZM-H. У користувача один USB
 
 Початковий репозиторій створено у каталозі outputs попереднього чату; при перенесенні
 зберігається .git та історія. Старий каталог — початкова копія, не паралельна робоча гілка.
-GitHub поки не потрібен; remote і публікація не створюються.
-Живий HA, чинна конфігурація, USB-порт та обладнання не змінювались і не опитувались.
+Користувач надав репозиторій https://github.com/akukla/ha-universal-modbus
+для metadata. URL/issue_tracker/codeowner @akukla додано локально. Репозиторій
+перевірено read-only (спочатку public, main, size 0).
+Пізніше користувач явно дозволив публікацію, встановлення universal_modbus у HA
+і видалення старої інтеграції з усіма її сутностями та пристроями.
+Після свіжого backup виконано встановлення та міграцію (результати нижче).
 Записи в регістри, зміна slave ID, сканування та керування пристроями не дозволені
 поточним обсягом. Будь-яке встановлення на живий HA потребує окремого запиту.
 
 ## Реалізовано
+
+### Постійний доступ до HA для діагностики
+
+Користувач попросив постійне локальне зберігання API токена для подальшої
+діагностики HA. Підготовлено `.local/ha-api-token` для токена та `.local/ha-url`
+для базової адреси HA; абсолютний корінь — основна робоча папка цього проєкту.
+Каталог має права 700, файли — 600; `.local/` виключено з Git.
+Під час створення файлів їхній вміст не читали. Згодом користувач заповнив їх;
+API-доступ успішно перевірено й використано для дозволеної міграції.
+Користувач заповнює їх локально. Не друкувати токен у tool output, журнал,
+документацію чи чат; не включати `.local/` в архіви для публікації.
+Постійний дозвіл стосується API діагностики читанням у межах проєкту;
+окремий запит користувача дозволив поточну заміну інтеграції та перезапуски.
+Постійне зберігання не означає фоновий моніторинг. Зміни HA, перезапуски,
+перезавантаження інтеграцій і пряме опитування обладнання потребують окремого запиту.
 
 Перший коміт d0cc41a — Initial read-only MUST PV1800 Pro integration scaffold.
 - custom_components/universal_modbus: manifest, Config Flow, transport,
@@ -46,7 +65,7 @@ GitHub поки не потрібен; remote і публікація не ст�
 - Координатор повертає цілісний snapshot; помилка опитування → unavailable через HA base.
 - Diagnostics повертає лише профіль/інтервал/результат/лічильники, без serial path.
 - README з ручним встановленням і відкатом, .gitignore, MIT LICENSE/NOTICE,
-  hacs.json і pyproject.toml. GitHub/HACS validation поки НЕ пройдено.
+  hacs.json і pyproject.toml. Hassfest пройдено локально; HACS validation поки НЕ пройдено.
 
 ## Архітектурні рішення та мотивація
 
@@ -87,29 +106,41 @@ Upstream описує випадки зупинки інвертора при в
 
 ## Що реально перевірено
 
-21 тест пройшов, 0 skipped, Python 3.13.12 / pytest 9.0.2:
-декодування, неправильні відповіді, bounded group, timeout propagation,
-відсутність write calls, coordinator recovery, diagnostics redaction,
-flow success/errors/duplicate/validation/release.
-Flow використовував реальні probatio 0.13.0 та ModbusSerialParams з upstream source.
-HA framework замінений явними doubles — це НЕ перевірка runtime HA.
-compileall і JSON parsing успішні. Деталі: docs/validation.md.
+Локально відтворено середовища HA Core 2026.10.0 та 2026.12.0 / Python 3.14.8.
+31 тест пройшов, 0 skipped (pytest 9.2.0 / pytest-asyncio 1.5.0).
+21 попередній тест використовує явні HA doubles; 10 нових у tests/ha — реальні
+HA flow manager/config entries/coordinator/sensor platform/entity registry/shared pool.
+Підмінено лише ModbusConnection backend: порт не відкривається, реальна
+серіалізація транспортних запитів та обладнання не перевірені.
 
-Повний HA 2026.10.0 встановити не вдалося: Requires-Python >=3.14.2,
-доступний Python 3.13.12. Не обходити це через ignore-requires-python.
-Для повного тесту потрібен Python 3.14.2+ або dev container.
-Фактичні версії HA Core та HACS-інтеграції користувача невідомі.
+Runtime сценарії: flow success/duplicate/errors/release/conflict; setup 11 sensors,
+unavailable/recovery, reload зі збереженням entity IDs, невдалий first refresh →
+SETUP_RETRY із release → retry через HA startup event; два unit на одній connection,
+conflict без порушення першого споживача; close після останнього unload; diagnostics.
 
-Тести початково запускались з батьківської папки попереднього чату:
-PYTHONPATH=work/test-deps:work/research/modbus-connection/src python3 -m pytest -q outputs/ha-universal-modbus/tests
-Ці research/dependency папки не входять до нового репозиторію. У новому checkout
-створити власне ізольоване середовище й встановити test dependencies з pyproject.
-Без probatio/modbus-connection flow tests пропускаються; завжди повідомляти skipped.
+Python 3.15.2 користувача використано для bootstrap .venv/uv. HA на ньому не встановився:
+orjson 3.11.9 потребує збірки з Rust 1.95, доступний Rust 1.91.1.
+Перезбірка Python не потрібна. Python 3.14.8 встановлено uv у .python/,
+робочий HA venv — .venv-ha/. Обидва каталоги ігноруються Git.
+Прямі залежності — requirements-ha-test.txt, повний перевірений набір —
+requirements-ha-test.lock.txt, команди відтворення — README.
+Не використовувати старі research/test-deps із попереднього чату.
+
+Офіційний hassfest із тега 2026.10.0 пройдено: exit 0, 1 integration, 0 invalid.
+Початкову помилку documentation URL усунено після надання користувачем
+реального репозиторію akukla/ha-universal-modbus; додано також issue_tracker
+і @akukla у codeowners. HACS validation не запускалась (етап 5).
+Локальні критерії етапу 1 виконані; апаратні/транспортні межі mocks залишаються.
+Докладний результат і команда hassfest — docs/validation.md.
+API підтвердив HA Core 2026.12.0; manifest встановленого Must Inverter — 0.2.5.
 
 ## План із критеріями завершення
 
 ### 1. Відтворюване середовище та перевірка коду
 
+Локальні критерії завершено: середовище, runtime тести без skipped, hassfest,
+minimum Core 2026.10.0. Версія користувача ще невідома; backend lock/фізичний
+RTU залишаються поза runtime mocks. Початковий обсяг етапу:
 Створити Python 3.14.2+ середовище / контейнер для HA 2026.10 або фактичної версії
 користувача; зафіксувати сумісні test dependencies і команду повного запуску.
 Перевірити актуальні API та manifest, не покладатися лише на попередні нотатки.
@@ -151,9 +182,42 @@ fixtures, sentinel handling та консервативними polling groups. 
 Перевірити ліцензії та відсутність секретів. Потім за запитом створити GitHub remote
 і опублікувати. До цього етапу жодної автоматичної публікації.
 
+## Міграція на живому HA — 2026-12-03
+
+Користувач підтвердив, що до сьогоднішнього оновлення стара інтеграція працювала.
+API виявив HA Core 2026.12.0 / Must Inverter 0.2.5. Журнал:
+`Device registry field serial_number must be a string, got int` для всіх платформ MUST.
+У встановленому upstream коді DeviceInfo serial_number отримує числове значення
+без str(). Це встановлений блокер реєстрації сутностей, не доказ проблеми shared API.
+У старому device registry: PV1800, software 2.16.81, hardware 1.1.1
+(кешовані дані, нові firmware-регістри нашим компонентом не читали).
+
+Створено свіжий успішний автоматичний backup HA 2026.12.0 перед змінами.
+Чутливі snapshots конфігурації/реєстрів та параметри відкату зберігаються тільки в
+ігнорованій `.local/`; їх не публікувати. Backup старого source на HA:
+`/config/migration_backups/must_inverter-2026-12-03`.
+Через авторизований File editor встановлено та звірено 13 файлів компонента.
+Configuration check до/після видалення: valid, errors/warnings null.
+Видалено один старий MUST entry, 124 registry entities і один device;
+підтверджено 0 залишків. Інші YAML Modbus hubs на інших портах не змінювались.
+Після restart створено universal_modbus через штатний Config Flow, без ручного
+редагування .storage. Serial 19200 8N1, unit 4 (фактичні старі options/default ID),
+стабільний by-id шлях замість старого ttyACM0, інтервал 30 с.
+
+Новий entry loaded, 11 доступних sensors; перший snapshot: battery 57.2 V,
+inverter 229.8 V, grid 0 V, bus 463.3 V; control/inverter 1.9 A, load 0.8 A;
+inverter 170 W, grid 0 W, load 149 W. На час першої перевірки помилок компонента немає.
+Реальні 30-секундні цикли: successful_polls 2 → 3 без помилок; після
+штатного reload 1 → 2 без помилок, усі 11 сенсорів доступні; журнал чистий.
+Це фактичний FC03 25205–25215, не доказ повної карти/знаків для всіх режимів.
+Зіставлення з дисплеєм запитано в користувача; відповідь ще потрібна.
+Тести на 2026.12.0: 31 passed, 0 skipped; окремий lock і CI matrix додано.
+Реальні unplug/reconnect і спільна RS485 шина не перевірені.
+
 ## Найближча дія для нового чату
 
-Перевір git status/log і прочитай docs; потім організуй сумісне середовище HA
-та повні інтеграційні тести. Паралельно потрібні версія HA й traceback від користувача,
-але їх відсутність не заважає локальним виправленням та тестам.
-Не починай з підключення до живого HA або широкого читання регістрів.
+Прочитати docs і git diff/status; перевірити фінальний статус публікації та polling
+у docs/validation.md. Не повторювати видалення/встановлення навмання.
+Далі потрібне зіставлення показників з дисплеєм і оцінка знаків у різних режимах;
+профіль HYPERPOWER все ще відсутній через брак точної карти.
+Не змінювати сторонні YAML Modbus hubs або обладнання. Не розширювати групи читання.

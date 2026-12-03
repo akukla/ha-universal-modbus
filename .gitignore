@@ -2,6 +2,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+.venv-ha/
+.venv-ha-current/
+.python/
 .coverage
 htmlcov/
 *.log
@@ -9,3 +12,4 @@ htmlcov/
 secrets.yaml
 configuration.yaml
 .storage/
+.local/

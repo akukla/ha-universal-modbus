@@ -1,13 +1,17 @@
 {
   "domain": "universal_modbus",
   "name": "Universal Modbus",
-  "version": "0.1.0",
+  "codeowners": [
+    "@akukla"
+  ],
   "config_flow": true,
   "dependencies": [
     "modbus"
   ],
-  "requirements": [],
-  "codeowners": [],
+  "documentation": "https://github.com/akukla/ha-universal-modbus",
   "integration_type": "device",
-  "iot_class": "local_polling"
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/akukla/ha-universal-modbus/issues",
+  "requirements": [],
+  "version": "0.1.0"
 }

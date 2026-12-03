@@ -46,3 +46,26 @@ breaking changes pymodbus 3.10. Це реальний можливий клас 
 У робочій папці немає конфігурації HA; команда ha та Python пакет homeassistant
 на початку роботи відсутні. Облікові дані й живий HA не опитувались.
 Тестовий пакет, якщо встановлений, не є версією HA користувача.
+
+## Повторна локальна перевірка API — 2026-12-03
+
+Встановлено реальний HA Core 2026.10.0 з PyPI у .venv-ha на Python 3.14.8.
+Manifest modbus цього пакета фіксує pymodbus 3.13.1,
+modbus-connection[tmodbus] 4.12.3 та tmodbus 0.6.2.
+Callback async_get_unit та async context manager async_get_temporary_unit
+повторно звірено з кодом тега; їхні реальні pool/release виконані в runtime тестах.
+Backend transport підмінено, тому це не доказ серіалізації фізичних запитів.
+Джерело API: https://github.com/home-assistant/core/blob/2026.10.0/homeassistant/components/modbus/connection.py
+Результати та межі перевірок: docs/validation.md.
+
+## Діагностика встановленого Must Inverter — 2026-12-03
+
+Фактичний API HA: Core 2026.12.0; прочитаний manifest Must Inverter: 0.2.5.
+Журнал HA: `Device registry field serial_number must be a string, got int`.
+Встановлений `__init__.py` передає `self.data["InverterSerialNumber"]` у
+DeviceInfo `serial_number` без приведення до str. Користувач повідомив, що до
+сьогоднішнього оновлення це працювало. Встановлено конкретний блокер реєстрації
+пристрою/сутностей; попередня гіпотеза pymodbus/shared API цим не підтверджена.
+Після заміни наш bounded FC03 успішно отримав 11 значень на тому самому адаптері.
+Software 2.16.81 / hardware 1.1.1 узято зі старого device registry; це не нове
+читання ідентифікаційних регістрів і не офіційне підтвердження карти Pro.

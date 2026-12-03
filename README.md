@@ -2,7 +2,8 @@
 
 Локальний експериментальний read-only компонент Home Assistant для MUST PV1800 Pro.
 11 сенсорів, FC03, один запит 25205–25215 за цикл (типово 30 с).
-Карта походить із PV1800-сімейства ha-must-inverter; на конкретній прошивці Pro ще не перевірена.
+Карта походить із PV1800-сімейства ha-must-inverter. На інверторі користувача
+отримано 11 показників; зіставлення з дисплеєм і повна перевірка знаків ще не завершені.
 Автовиявлення моделі немає. Не призначений для PH1100 чи PV19.
 
 ## Стан
@@ -11,7 +12,9 @@
 діагностика без шляху порту, обробка невдалого читання та локальні тести.
 Жодних записів, сканування, TCP, climate або профілю теплового насоса у MVP немає.
 Мінімальна ціль — HA Core 2026.10 з async_get_unit / async_get_temporary_unit.
-Фактична версія HA користувача невідома; доступу до живого HA немає.
+Локальні runtime тести пройдено на HA 2026.10.0 і 2026.12.0.
+2026-12-03 компонент встановлено з дозволу користувача на його HA Core 2026.12.0;
+11 сенсорів доступні. Це експериментальна перевірка одного пристрою.
 
 ## Локальне встановлення (лише після окремого рішення користувача)
 
@@ -26,8 +29,8 @@
    Config Flow виконує один read-only запит перевірки. Далі зіставити показники з дисплеєм.
 7. Для відкату видалити цей config entry та компонент, перезапустити HA й повернути попередній спосіб доступу.
 
-Профіль не переносить старі entity_id чи статистику автоматично. Старі сутності не видаляти
-для міграції історії без окремого плану. Зміна шляху порту змінює ідентифікатор пристрою.
+Профіль не переносить старі entity_id чи статистику автоматично. Видалення старих сутностей потребує окремого рішення щодо історії;
+у поточній міграції користувач явно дозволив їх видалення після резервної копії. Зміна шляху порту змінює ідентифікатор пристрою.
 Невдале опитування робить усі сенсори unavailable; старе значення не видається за свіже.
 
 ## Одна RS485-шина
@@ -40,22 +43,45 @@
 
 ## Розробка
 
+Повний локальний набір перевіряється на HA Core 2026.10.0 та 2026.12.0 / Python 3.14.8.
+Python 3.15.2 придатний для bootstrap, але встановлення цільового HA на ньому
+тут зупинилось на збірці orjson (потрібен Rust 1.95, доступний 1.91.1).
+Перезбирати Python для цього не потрібно.
+
 ```sh
-python3 -m venv .venv
-.venv/bin/pip install pytest pytest-asyncio probatio modbus-connection
-.venv/bin/python -m pytest -q
-.venv/bin/python -m compileall -q custom_components
+/opt/python/3.15.2/bin/python3.15 -m venv .venv
+PIP_CONFIG_FILE=/dev/null PIP_EXTRA_INDEX_URL= .venv/bin/python -m pip install --index-url https://pypi.org/simple uv==0.12.23
+UV_PYTHON_INSTALL_DIR="$PWD/.python" .venv/bin/uv python install 3.14.8 --no-bin
+.venv/bin/uv venv --python .python/cpython-3.14.8-linux-x86_64-gnu/bin/python3.14 .venv-ha
+.venv/bin/uv --no-config pip install --python .venv-ha/bin/python --index-url https://pypi.org/simple -r requirements-ha-test.lock.txt
+.venv-ha/bin/python -m pytest -q -rs
+.venv-ha/bin/python -m compileall -q custom_components tests
 ```
 
-Повні інтеграційні тести потребують сумісної версії Home Assistant.
-Див. docs/validation.md для фактично виконаних перевірок.
+Команди Python installation вище — для Linux x86_64. Можна використати вже
+встановлений Python 3.14.2+ замість uv. `requirements-ha-test.txt` задає прямі
+версії; `requirements-ha-test.lock.txt` фіксує повний перевірений набір.
+Для фактичної версії 2026.12.0 використано окрему `.venv-ha-current/`
+та `requirements-ha-current-test.lock.txt` (прямі версії в
+`requirements-ha-current-test.txt`); створення аналогічне, зі зміною назви venv і lock.
+CI перевіряє обидві версії HA та hassfest.
+Звичайні тести без HA: `python -m pytest --ignore=tests/ha -q -rs`;
+без probatio/modbus-connection частина з них буде skipped.
+`tests/ha` навмисно не пропускається за відсутності HA: повний запуск має
+завершитись помилкою, щоб не створювати хибного враження runtime перевірки.
+
+Тести HA використовують тимчасовий config directory і підмінений Modbus backend;
+реальні flow manager, config entry lifecycle, coordinator та реєстри залишаються.
+Вони не відкривають RS485 і не перевіряють блокування/серіалізацію справжнього backend.
+У Codex sandbox тут зависає навіть asyncio executor; runtime тести виконувались
+поза sandbox. Деталі та результат hassfest: docs/validation.md.
 
 ## Майбутні GitHub / HACS
 
 Структура custom_components, manifest з версією, MIT license та hacs.json підготовлені.
-GitHub remote, релізи й публікація не створювались. Перед HACS додати реальні documentation,
-issue_tracker, codeowners, перевірки hassfest/HACS ;
-не підставляти вигаданий URL або GitHub username. Публікаційна валідація ще не пройдена.
-
+Користувач надав [репозиторій](https://github.com/akukla/ha-universal-modbus):
+його URL та issue_tracker додано до manifest, codeowner — @akukla.
+Офіційний локальний hassfest HA 2026.10.0 пройдено. Додано CI для двох версій HA та hassfest. HACS validation і формальний
+release process ще не завершені; наявність hacs.json не означає включення до HACS.
 Дослідження та ліцензійне походження: [docs/research.md](docs/research.md).
 План теплового насоса: [docs/hyperpower.md](docs/hyperpower.md).

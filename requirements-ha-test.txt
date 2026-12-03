@@ -1,0 +1,12 @@
+# Runtime target; use Python 3.14.2+ (validated with 3.14.8).
+homeassistant==2026.10.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
+# From homeassistant/components/modbus/manifest.json at tag 2026.10.0.
+modbus-connection[tmodbus]==4.12.3
+tmodbus==0.6.2
+pymodbus==3.13.1
+# Imports/tools required by the official hassfest runner at the same tag.
+infrared-protocols==10.1.0
+tqdm==4.67.1
+ruff==0.16.9
