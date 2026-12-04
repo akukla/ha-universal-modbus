@@ -240,3 +240,7 @@ Energy потребувала відсутніх сутностей, а їхні
 план ID migration — `.local/energy-migration-plan.json`.
 57 тестів пройшли на HA 2026.10 і 2026.12, без skipped. Результати фактичного
 відновлення нових statistics — `.local/energy-final-verification.json`.
+
+CI Validate run #4 для 0.1.3 (source commit 54d3ab3): обидва test jobs і hassfest
+успішні. Штатна Energy validation не має помилок; нові statistics підтверджені,
+деталі та звірка незмінності старих рядків залишені у приватному звіті.

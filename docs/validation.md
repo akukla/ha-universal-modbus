@@ -171,3 +171,11 @@ Energy сутності з kWh/total_increasing та збереження пер
 compileall, JSON parsing і ruff для зміненого коду успішні. Локальний тимчасовий
 checkout hassfest із попереднього дня видалено середовищем; перевірка нового
 manifest виконується офіційним CI job, не видавати старий запуск за новий.
+
+CI Validate run #4 завершено успішно: обидва HA test jobs і офіційний hassfest.
+https://github.com/akukla/ha-universal-modbus/actions/runs/47322377962
+Нові statistics відновилися для всіх чотирьох лічильників; перевірено, що кожна
+нова сума дорівнює попередній сумі плюс різниця cumulative станів.
+Після reload entity IDs залишились тими самими; detailed observation приватна.
+Preferences Energy та перевірені історичні рядки залишені без змін; recorder
+purge/clear/update-statistics не викликались. Нові суми вручну не встановлювались.
