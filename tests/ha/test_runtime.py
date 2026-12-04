@@ -15,7 +15,7 @@ async def test_setup_recovery_reload_and_registry(hass, wire):
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     states = hass.states.async_all("sensor")
-    assert len(states) == 13
+    assert len(states) == 17
     battery = next(
         s
         for s in states
@@ -27,10 +27,12 @@ async def test_setup_recovery_reload_and_registry(hass, wire):
         e.unique_id: e.entity_id
         for e in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
-    assert len(ids) == 13
+    assert len(ids) == 17
     unit = wire[0].units[4]
     unit.set_message_spacing.assert_called_once_with(3.0)
-    unit.read_holding_registers.assert_has_awaits([call(25205, 11), call(25273, 2)])
+    unit.read_holding_registers.assert_has_awaits(
+        [call(25205, 11), call(25273, 2), call(15217, 2), call(25245, 6)]
+    )
     unit.read_holding_registers.side_effect = TimeoutError
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
@@ -68,7 +70,7 @@ async def test_first_refresh_failure_releases_and_retry_succeeds(hass, wire):
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.LOADED
-    assert len(hass.states.async_all("sensor")) == 13
+    assert len(hass.states.async_all("sensor")) == 17
     assert len(wire) == 2
 
 
@@ -80,7 +82,7 @@ async def test_two_units_share_and_last_unload_closes(hass, wire):
     assert first.state is second.state is ConfigEntryState.LOADED
     assert len(wire) == 1
     assert set(wire[0].units) == {4, 5}
-    assert len(hass.states.async_all("sensor")) == 26
+    assert len(hass.states.async_all("sensor")) == 34
     assert await hass.config_entries.async_unload(first.entry_id)
     wire[0].close.assert_not_awaited()
     assert len(hass.data[DATA_MODBUS_CONNECTIONS]) == 1
@@ -143,3 +145,32 @@ async def test_battery_group_failure_keeps_snapshot_unavailable_then_recovers(
     assert entry.runtime_data.data["battery_voltage"] == 60
     assert entry.runtime_data.data["battery_power"] == 600
     assert all(s.state != "unavailable" for s in hass.states.async_all("sensor"))
+
+
+async def test_energy_entities_are_cumulative_kwh_and_keep_registry_ids(hass, wire):
+    entry = make_entry()
+    await hass.config_entries.async_add(entry)
+    await hass.async_block_till_done()
+    energy_states = [
+        s
+        for s in hass.states.async_all("sensor")
+        if s.attributes.get("device_class") == "energy"
+    ]
+    assert len(energy_states) == 4
+    for state in energy_states:
+        assert state.attributes["unit_of_measurement"] == "kWh"
+        assert state.attributes["state_class"] == "total_increasing"
+        assert float(state.state) == 500050.0
+    registry = er.async_get(hass)
+    energy = energy_states[0]
+    registry.async_update_entity(
+        energy.entity_id, new_entity_id="sensor.restored_energy_counter"
+    )
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (
+        hass.states.get("sensor.restored_energy_counter").attributes["state_class"]
+        == "total_increasing"
+    )
+    assert len(hass.states.async_all("sensor")) == 17

@@ -76,3 +76,24 @@ positive = discharge, negative = charge (README розділ Battery BMS).
 Це джерело коду/спостережень іншої установки, не офіційне підтвердження конкретної
 Pro firmware. На панелі умовність знака слід позначати до звірки з обладнанням.
 https://github.com/MbarukInc/solar-inverter-monitor/blob/main/README.md
+
+## Накопичувальні лічильники Energy у 0.1.3
+
+Зі старого upstream mapper.py / const.py звірено:
+- 15217–15218: AccumulatedPower (PV), kWh;
+- 25245–25246: AccumulatedChargerPower (battery charge), kWh;
+- 25247–25248: AccumulatedDischargerPower (battery discharge), kWh;
+- 25249–25250: AccumulatedBuyPower (grid import), kWh.
+
+Upstream accumulated_kwh = high * 1000 + low * 0.1. Обидва слова unsigned,
+на відміну від signed instantaneous W/A. Наша формула (high * 10000 + low) / 10
+відтворює той самий масштаб; перевірено також rollover low 9999 → high+1/low0.
+Групи читання лише 15217/count2 та 25245/count6; немає читання через прогалини.
+Це карта upstream, не новий офіційний протокол для будь-якої Pro firmware.
+
+Вимоги Energy звірено з кодом HA 2026.12 і офіційною документацією:
+https://www.home-assistant.io/docs/energy/battery/
+https://contributors.home-assistant.io/core/entities/sensor/
+Для цих монотонних лічильників застосовано kWh, device_class energy,
+state_class total_increasing. Історія прив'язана до statistic_id/entity_id;
+втрата самої сутності не означає, що recorder статистики видалено.

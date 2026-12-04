@@ -28,7 +28,7 @@ def test_bad_response(words):
         must.decode(words)
 
 
-def test_two_bounded_groups_no_writes():
+def test_four_bounded_groups_no_writes():
     class Unit:
         def __init__(self):
             self.calls = []
@@ -38,8 +38,8 @@ def test_two_bounded_groups_no_writes():
             return [0] * count
 
     unit = Unit()
-    assert len(asyncio.run(must.read_snapshot(unit))) == 13
-    assert unit.calls == [(25205, 11), (25273, 2)]
+    assert len(asyncio.run(must.read_snapshot(unit))) == 17
+    assert unit.calls == [(25205, 11), (25273, 2), (15217, 2), (25245, 6)]
 
 
 def test_read_failure_propagates():
@@ -89,6 +89,52 @@ def test_second_group_failure_does_not_return_partial_snapshot():
             if address == 25273:
                 raise TimeoutError()
             return [500] * count
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(must.read_snapshot(Unit()))
+
+
+@pytest.mark.parametrize(
+    "words, expected",
+    [
+        ([0, 0], 0.0),
+        ([1, 2345], 1234.5),
+        ([32768, 65535], 32774553.5),
+        ([65535, 65535], 65541553.5),
+    ],
+)
+def test_energy_counter_unsigned_and_upstream_high_low_scale(words, expected):
+    assert must.decode_energy(words, must.PV_ENERGY_REGISTERS) == {
+        "pv_energy_total": expected
+    }
+
+
+def test_adjacent_energy_counter_addresses_and_rollover():
+    assert [r.address for r in must.INVERTER_ENERGY_REGISTERS] == [25245, 25247, 25249]
+    assert must.decode_energy(
+        [1, 9999, 3, 0, 4, 1], must.INVERTER_ENERGY_REGISTERS
+    ) == {
+        "battery_charge_energy_total": 1999.9,
+        "battery_discharge_energy_total": 3000.0,
+        "grid_import_energy_total": 4000.1,
+    }
+    before = must.decode_energy([1, 9999], must.PV_ENERGY_REGISTERS)["pv_energy_total"]
+    after = must.decode_energy([2, 0], must.PV_ENERGY_REGISTERS)["pv_energy_total"]
+    assert after - before == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("words", [[], [1], [0, 0, 0], [-1, 0], [0, 65536], [False, 0]])
+def test_invalid_energy_counter_response(words):
+    with pytest.raises(ValueError):
+        must.decode_energy(words, must.PV_ENERGY_REGISTERS)
+
+
+def test_final_energy_group_failure_does_not_return_partial_snapshot():
+    class Unit:
+        async def read_holding_registers(self, address, count):
+            if address == 25245:
+                raise TimeoutError()
+            return [0] * count
 
     with pytest.raises(TimeoutError):
         asyncio.run(must.read_snapshot(Unit()))

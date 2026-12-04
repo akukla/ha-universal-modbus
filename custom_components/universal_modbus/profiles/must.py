@@ -29,18 +29,29 @@ BATTERY_REGISTERS = (
     Register("battery_power", 25273, 1, "W", "power"),
     Register("battery_current", 25274, 1, "A", "current"),
 )
-REGISTERS = TELEMETRY_REGISTERS + BATTERY_REGISTERS
+PV_ENERGY_REGISTERS = (Register("pv_energy_total", 15217, 0.1, "kWh", "energy"),)
+INVERTER_ENERGY_REGISTERS = (
+    Register("battery_charge_energy_total", 25245, 0.1, "kWh", "energy"),
+    Register("battery_discharge_energy_total", 25247, 0.1, "kWh", "energy"),
+    Register("grid_import_energy_total", 25249, 0.1, "kWh", "energy"),
+)
+ENERGY_REGISTERS = PV_ENERGY_REGISTERS + INVERTER_ENERGY_REGISTERS
+REGISTERS = TELEMETRY_REGISTERS + BATTERY_REGISTERS + ENERGY_REGISTERS
 START = 25205
 COUNT = 11
 BATTERY_START = 25273
 BATTERY_COUNT = 2
 
 
-def _decode_group(words, registers):
-    if len(words) != len(registers) or any(
+def _validate_words(words, count):
+    if len(words) != count or any(
         type(word) is not int or not 0 <= word <= 65535 for word in words
     ):
         raise ValueError("Invalid Modbus register response")
+
+
+def _decode_group(words, registers):
+    _validate_words(words, len(registers))
     return {
         register.key: round(
             (word if word < 32768 else word - 65536) * register.scale, 3
@@ -58,11 +69,26 @@ def decode_battery(words):
     return _decode_group(words, BATTERY_REGISTERS)
 
 
+def decode_energy(words, registers):
+    """Decode upstream's uint16 high(1000 kWh)/low(0.1 kWh) counters."""
+    _validate_words(words, len(registers) * 2)
+    return {
+        register.key: (words[index * 2] * 10000 + words[index * 2 + 1]) / 10
+        for index, register in enumerate(registers)
+    }
+
+
 async def read_snapshot(unit):
-    # Two bounded FC03 reads. Never merge across the unrequested address gap.
+    # Four bounded FC03 reads. Never merge across unrequested address gaps.
     telemetry = decode(await unit.read_holding_registers(START, COUNT))
     battery = decode_battery(
         await unit.read_holding_registers(BATTERY_START, BATTERY_COUNT)
     )
-    # Do not publish a partial snapshot if either group fails.
-    return telemetry | battery
+    pv_energy = decode_energy(
+        await unit.read_holding_registers(15217, 2), PV_ENERGY_REGISTERS
+    )
+    inverter_energy = decode_energy(
+        await unit.read_holding_registers(25245, 6), INVERTER_ENERGY_REGISTERS
+    )
+    # Do not publish a partial snapshot if any group fails.
+    return telemetry | battery | pv_energy | inverter_energy
